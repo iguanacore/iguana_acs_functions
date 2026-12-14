@@ -4,7 +4,6 @@ using System.Linq;
 using System.Collections.Generic;
 using XiaWorld;
 using ModLoaderLite;
-using XiaWorld.LSBTree;
 
 namespace iguana_acs_functions
 {
@@ -397,10 +396,7 @@ namespace iguana_acs_functions
                     
                     if ( !Wnd_BodyRollLabel.rslabels.Exists( l => l.n == baseLabel.Label ) || origLabels[0].Label != baseLabel.Label )
                     {
-                        //if (origLabels[0].Label != baseLabel.Label)
-                        {
-                            npc.PropertyMgr.Practice.BodyPracticeData.AddLabel(bodyPart, baseLabel.Label, 1);
-                        }
+                        npc.PropertyMgr.Practice.BodyPracticeData.AddLabel(bodyPart, baseLabel.Label, 1);
                         Wnd_BodyRollLabel.rslabels.Insert(0, new BodyPractice.BodyQuenchingData.Label { l = 1, n = baseLabel.Label } );
                     }
 
