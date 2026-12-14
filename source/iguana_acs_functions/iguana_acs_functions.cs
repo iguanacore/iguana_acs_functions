@@ -97,7 +97,6 @@ namespace iguana_acs_functions
 
         private static void HandleConfig()
         {
-            KLog.Dbg( "ssssssssssss" );
             SkillLevelEverywhere.enabled = Configuration.GetCheckBox("iguana_acs_functions", "Skill Level Everywhere");
             SortManualsByAttainment.enabled = Configuration.GetCheckBox("iguana_acs_functions", "Sort Manuals by Attainment");
             FixCampingHeadUI.enabled = Configuration.GetCheckBox("iguana_acs_functions", "Fix Camping Head UI");
