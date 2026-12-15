@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using System;
 using System.Linq;
 using System.Collections.Generic;
@@ -128,77 +128,91 @@ namespace iguana_acs_functions
             }
 
         }
-
+        static List<string> Patch_RandQuenchLabel_Counter = new List<string>();
         [HarmonyPatch( typeof( PracticeMgr ), "GetRandomQuenchingLabelList" )]
         public class Patch_RandQuenchLabel
         {
             //GetRandomQuenchingLabelList(XiaWorld.Npc npc, int seed, string part, string item, string method, int count, string mustcahce)
-            static void Postfix( PracticeMgr __instance, ref List<BPLabelCacheDef.LabelDataTemp> __result,
-                                                        Npc __0, int __1, string __2, string __3, string __4, int __5, string __6 )
+            static void Postfix(PracticeMgr __instance, ref List<BPLabelCacheDef.LabelDataTemp> __result,
+                                                        Npc __0, int __1, string __2, string __3, string __4, int __5, string __6)
             {
+                if (debug)
+                {
+                    KLog.Dbg("==========Original List==========");//
+                    foreach (var label in __result)
+                        KLog.Dbg($"{PracticeMgr.Instance.GetBodyQuenchingLabelDef(label.Label)?.DisplayName} x {label.Lv}");//
+                }
+
                 if ( !enabled ) return;
+
+                //function get called twice, result of the first is passed on to the second, we want to modify it only on second call
+                string id = $"{ __0.ID }{__1}{__2}{__3}{__4}{__5}{__6}" ;
+                if (Patch_RandQuenchLabel_Counter.Contains(id))
+                {
+                    Patch_RandQuenchLabel_Counter.Remove(id);
+                }
+                else
+                {
+                    Patch_RandQuenchLabel_Counter.Add(id);
+                    return;
+                }
+                
                 try
                 {
                     Npc npc = __0;
                     string part = __2, essence = __3;
                     var origLabels = __result;
 
-                    if ( debug )
-                    {
-                        KLog.Dbg( "==========Original List==========" );//
-                        foreach ( var label in __result )
-                            KLog.Dbg( $"{PracticeMgr.Instance.GetBodyQuenchingLabelDef( label.Label )?.DisplayName} x {label.Lv}" );//
-                    }
                     //list will contain undesired Labels ;
                     var lRemove = new List<BPLabelCacheDef.LabelDataTemp>();
 
                     //Remove Duplicates (and keep the one with the highest amount)
-                    for ( int i = 0; i < origLabels.Count; i++ )
+                    for (int i = 0; i < origLabels.Count; i++)
                     {
                         var label = origLabels[i];
 
-                        for ( int j = i + 1; j < origLabels.Count; j++ )
+                        for (int j = i + 1; j < origLabels.Count; j++)
                         {
                             var subLabel = origLabels[j];
 
-                            if ( lRemove.Contains( label ) )
+                            if (lRemove.Contains(label))
                                 break;
 
-                            if ( subLabel.Label == label.Label )
+                            if (subLabel.Label == label.Label)
                             {
-                                if ( label.Lv > subLabel.Lv )
-                                    lRemove.Add( subLabel );
+                                if (label.Lv > subLabel.Lv)
+                                    lRemove.Add(subLabel);
                                 else
                                 {
-                                    lRemove.Add( label );
+                                    lRemove.Add(label);
                                 }
                             }
 
                         }
                     }
 
-                    origLabels.RemoveAll( e => lRemove.Contains( e ) );
+                    origLabels.RemoveAll(e => lRemove.Contains(e));
                     lRemove.Clear();
 
-                    if ( debug )
+                    if (debug)
                     {
                         // KLog.Dbg( "==========Duplicates Removed==========" );//
                         //foreach ( var label in origLabels ) KLog.Dbg( $"{label.Label} x {label.Lv}" );
                     }
 
 
-                    __result = FilterLabelsList( npc, part, origLabels );
+                    __result = FilterLabelsList(npc, part, origLabels);
 
-                    if ( debug )
+                    if (debug)
                     {
-                        KLog.Dbg( "==========Modified List==========" );//------------
-                        foreach ( var label in __result )
-                            KLog.Dbg( $"{PracticeMgr.Instance.GetBodyQuenchingLabelDef( label.Label )?.DisplayName} x {label.Lv}" );
+                        KLog.Dbg("==========Modified List==========");//------------
+                        foreach (var label in __result)
+                            KLog.Dbg($"{PracticeMgr.Instance.GetBodyQuenchingLabelDef(label.Label)?.DisplayName} x {label.Lv}");
                     }
                 }
-                catch ( Exception err )
+                catch (Exception err)
                 {
-                    KLog.Dbg( "[Iguana ACS Functions - BP+] " + err.Message + "\n" + err.StackTrace );
+                    KLog.Dbg("[Iguana ACS Functions - BP+] " + err.Message + "\n" + err.StackTrace);
                 }
             }
         }
@@ -243,12 +257,14 @@ namespace iguana_acs_functions
             //preferences set for selected npc
             int filter_mode = PrefsFilterMode(npc.ID);
             bool ignoreRequiredLabels = PrefsIgnoreLabels(npc.ID);
+
+            int baseLabelLv = 1;
             
             if ( !string.IsNullOrEmpty( partdef.BPQLabelBaseCache ) )
                 cache = partdef.BPQLabelBaseCache;
 
             BPLabelCacheDef.LabelDataTemp baseLabel = PracticeMgr.Instance.GetRandomBodyQuenchingLabelByCache( npc, bodyPart, cache ); ;
-            baseLabel.Lv = 1;
+            baseLabel.Lv = baseLabelLv;
 
             //get quenched labels of @bodyPart
             List<BodyPractice.BodyQuenchingData.Label> QuenchedLabels = npc.PropertyMgr.Practice.BodyPracticeData.GetQuenchingData( bodyPart )?.ls;
@@ -268,6 +284,11 @@ namespace iguana_acs_functions
             {
                 //remove label based on it's rarity level or not
                 bool bAddTo_lRemove = false;
+
+                if (label.Label == baseLabel.Label)
+                {
+                    baseLabelLv = label.Lv;
+                }
 
                 switch ( (Filter)filter_mode )
                 {
@@ -353,22 +374,32 @@ namespace iguana_acs_functions
             //reason: for each remold done, once a label has been selected, the first label in the list
             //          is added to the selected label and its quantity is always 1.
             bool baseLabelExists = origLabels.Exists( l => l.Label == baseLabel.Label );
-            if ( origLabels.Count == 0 || ( origLabels.Count >= 1 && !bQuenched ) )
+
+            if ( (origLabels.Count == 0 && baseLabelLv == 1 ) ||  (origLabels.Count >= 1 && !bQuenched) )
             {
                 origLabels.Insert( 0, baseLabel );
             }
-            else if ( !baseLabelExists || origLabels.Count >= 2 )
+            else if ( !baseLabelExists || origLabels.Count >= 2 || baseLabelLv > 1)
             {
-                if ( origLabels.Count == 1 )
+                if ( origLabels.Count <= 1 )
                 {
-                    origLabels[0].Lv--;
-                    npc.PropertyMgr.Practice.BodyPracticeData.AddLabel( bodyPart, baseLabel.Label, baseLabel.Lv );
-
-                    if ( !Wnd_BodyRollLabel.rslabels.Exists( l => l.n == baseLabel.Label ) )
+                    if (origLabels.Count == 0)
                     {
-                        Wnd_BodyRollLabel.rslabels.Add( new BodyPractice.BodyQuenchingData.Label { l = 1, n = baseLabel.Label } );
+                        baseLabel.Lv = baseLabelLv - 1;
+                        origLabels.Insert(0, baseLabel); 
                     }
-                }
+                    
+                    origLabels[0].Lv = bQuenched ? origLabels[0].Lv-1 : origLabels[0].Lv;
+                    //npc.PropertyMgr.Practice.BodyPracticeData.AddLabel( bodyPart, baseLabel.Label, 1 );
+
+                     
+                    
+                    if ( !Wnd_BodyRollLabel.rslabels.Exists( l => l.n == baseLabel.Label ) || origLabels[0].Label != baseLabel.Label )
+                    {
+                        npc.PropertyMgr.Practice.BodyPracticeData.AddLabel(bodyPart, baseLabel.Label, 1);
+                        Wnd_BodyRollLabel.rslabels.Insert(0, new BodyPractice.BodyQuenchingData.Label { l = 1, n = baseLabel.Label } );
+                    }
+                
                 else if( !baseLabelExists || origLabels[0].Label != baseLabel.Label || ( origLabels[0].Lv > 1 && origLabels[0].Label == baseLabel.Label ) )
                 {
                     origLabels.Insert( 0, baseLabel );
@@ -399,7 +430,7 @@ namespace iguana_acs_functions
             var clrs = npc.PropertyMgr.Practice.BodyPracticeData.CareColor.ToList();
 
             //In case the Player left all colors unchecked or checked
-            if ( clrs.Max() == clrs.Min() )
+            if ( clrs.Sum() == 0 || clrs.Sum() == 5 )
                 return false;
 
             return !npc.PropertyMgr.Practice.BodyPracticeData.ColorCare( rarity );
