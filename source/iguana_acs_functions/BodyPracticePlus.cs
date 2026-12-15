@@ -399,11 +399,7 @@ namespace iguana_acs_functions
                         npc.PropertyMgr.Practice.BodyPracticeData.AddLabel(bodyPart, baseLabel.Label, 1);
                         Wnd_BodyRollLabel.rslabels.Insert(0, new BodyPractice.BodyQuenchingData.Label { l = 1, n = baseLabel.Label } );
                     }
-
-                    KLog.Dbg("==========rslabels List==========");//------------
-                    foreach (var label in Wnd_BodyRollLabel.rslabels)
-                        KLog.Dbg($"{PracticeMgr.Instance.GetBodyQuenchingLabelDef(label.n)?.DisplayName} x {label.l}");
-                }
+                
                 else if( !baseLabelExists || origLabels[0].Label != baseLabel.Label || ( origLabels[0].Lv > 1 && origLabels[0].Label == baseLabel.Label ) )
                 {
                     origLabels.Insert( 0, baseLabel );
